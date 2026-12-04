@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eğitim izleme · self-righting robot</title>
+<style>
+  :root {
+    --surface-0: #f4f3f0; --surface-1: #fcfcfb; --border: #e2e1dc; --grid: #ecebe7;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7a7974;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-0: #121211; --surface-1: #1a1a19; --border: #2e2e2c; --grid: #262624;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .sub { color: var(--text-secondary); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .tile .k { color: var(--text-secondary); font-size: 12px; }
+  .tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 2px; }
+  .card .note { color: var(--text-secondary); font-size: 12px; margin-bottom: 10px; }
+  video { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; border-radius: 1px; }
+  svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .axis text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+         border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+         display: none; z-index: 10; font-variant-numeric: tabular-nums; }
+  .tip b { font-weight: 600; }
+  .eps { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .ep { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); }
+  .empty { color: var(--text-muted); padding: 40px 0; text-align: center; }
+  details { margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-secondary); font-weight: 500; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Self-righting robot · PPO eğitimi (MJX, GPU)</h1>
+      <div class="sub" id="sub">veri bekleniyor…</div>
+    </div>
+    <div class="sub" id="clock"></div>
+  </header>
+
+  <section class="tiles">
+    <div class="tile"><div class="k">Adım</div><div class="v" id="t-steps">–</div></div>
+    <div class="tile"><div class="k">Bölüm ödülü</div><div class="v" id="t-rew">–</div></div>
+    <div class="tile"><div class="k">Ayakta + kol dik (süre oranı)</div><div class="v" id="t-succ">–</div></div>
+    <div class="tile"><div class="k">Geçen süre</div><div class="v" id="t-time">–</div></div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <div class="card">
+        <h2>Bölüm ödülü</h2>
+        <div class="note">128 değerlendirme ortamının ortalaması, deterministik politika</div>
+        <div id="c-rew"><div class="empty">ilk değerlendirme bekleniyor (derleme ~2 dk)</div></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Duruş metrikleri</h2>
+        <div class="note">bölüm boyunca ortalama (0–1)</div>
+        <div class="legend">
+          <span><i style="background:var(--s1)"></i>ayakta + kol dik</span>
+          <span><i style="background:var(--s2)"></i>taban dikliği</span>
+          <span><i style="background:var(--s3)"></i>kol dikliği</span>
+        </div>
+        <div id="c-frac"><div class="empty">ilk değerlendirme bekleniyor</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Güncel politika</h2>
+      <div class="note" id="v-note">checkpoint bekleniyor. Her yeni checkpoint, tam CPU modelinde
+        3 bölüm (8 s, 3. saniyede itme) olarak çalıştırılır.</div>
+      <video id="vid" autoplay muted loop playsinline></video>
+      <div class="eps" id="eps"></div>
+    </div>
+  </section>
+
+  <details>
+    <summary class="sub">Tablo görünümü</summary>
+    <table id="tbl"></table>
+  </details>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmtSteps = (s) => s >= 1e6 ? (s / 1e6).toFixed(1) + " M" : s >= 1e3 ? (s / 1e3).toFixed(0) + " k" : String(s);
+const fmtTime = (s) => `${Math.floor(s / 60)} dk ${String(Math.round(s % 60)).padStart(2, "0")} s`;
+let rows = [], lastVideoStep = null;
+
+function parse(csv) {
+  const [head, ...lines] = csv.trim().split("\n");
+  const keys = head.split(",");
+  return lines.filter(Boolean).map(l => Object.fromEntries(l.split(",").map((v, i) => [keys[i], +v])));
+}
+
+function chart(el, series, { yMin, yMax, yFmt }) {
+  const W = 640, H = 220, m = { l: 44, r: 92, t: 10, b: 26 };
+  const xs = rows.map(r => r.steps);
+  const x0 = 0, x1 = Math.max(...xs, 1);
+  const vals = series.flatMap(s => rows.map(r => r[s.key])).filter(Number.isFinite);
+  let lo = yMin ?? Math.min(...vals);
+  let hi = yMax ?? Math.max(...vals);
+  if (yMin === undefined) { const pad = (hi - lo) * 0.1 || 1; lo -= pad; hi += pad; }
+  const X = (v) => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const ticks = 4;
+  let g = "";
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks, y = Y(v);
+    g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`;
+    g += `<text x="${m.l - 8}" y="${y + 4}" text-anchor="end">${yFmt(v)}</text>`;
+  }
+  for (let i = 0; i <= 5; i++) {
+    const v = x0 + (x1 - x0) * i / 5;
+    g += `<text x="${X(v)}" y="${H - 6}" text-anchor="middle">${fmtSteps(Math.round(v))}</text>`;
+  }
+  let lines = "";
+  for (const s of series) {
+    const ok = rows.filter(r => Number.isFinite(r[s.key]));   // skip NaN evals
+    if (!ok.length) continue;
+    const pts = ok.map(r => `${X(r.steps).toFixed(1)},${Y(r[s.key]).toFixed(1)}`).join(" ");
+    const last = ok[ok.length - 1];
+    lines += `<polyline fill="none" stroke="${css(s.color)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>`;
+    lines += `<circle cx="${X(last.steps)}" cy="${Y(last[s.key])}" r="4" fill="${css(s.color)}" stroke="${css("--surface-1")}" stroke-width="2"/>`;
+    if (s.label) lines += `<text x="${X(last.steps) + 8}" y="${Y(last[s.key]) + 4}" style="fill:${css("--text-secondary")};font-size:11px">${s.label}</text>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${series.map(s => s.name).join(", ")} / adım">
+    <g class="axis">${g}</g>${lines}
+    <line id="${el.id}-x" stroke="${css("--text-muted")}" stroke-width="1" y1="${m.t}" y2="${H - m.b}" style="display:none"/>
+    <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" style="cursor:crosshair"/></svg>`;
+  const svg = el.querySelector("svg"), hair = el.querySelector(`#${el.id}-x`), tip = $("tip");
+  svg.querySelector("rect").addEventListener("mousemove", (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let best = rows[0];
+    for (const r of rows) if (Math.abs(X(r.steps) - p.x) < Math.abs(X(best.steps) - p.x)) best = r;
+    hair.setAttribute("x1", X(best.steps)); hair.setAttribute("x2", X(best.steps)); hair.style.display = "";
+    tip.innerHTML = `<b>${fmtSteps(best.steps)} adım</b><br>` + series.map(s =>
+      `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${css(s.color)};margin-right:6px"></span>${s.name}: <b>${yFmt(best[s.key])}</b>`).join("<br>");
+    tip.style.display = "block"; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
+  });
+  svg.querySelector("rect").addEventListener("mouseleave", () => { hair.style.display = "none"; tip.style.display = "none"; });
+}
+
+function draw() {
+  if (!rows.length) return;
+  const last = rows[rows.length - 1];
+  $("sub").textContent = `${rows.length} değerlendirme · son: ${fmtSteps(last.steps)} adım`;
+  $("t-steps").textContent = fmtSteps(last.steps);
+  $("t-rew").textContent = last.reward.toFixed(0);
+  $("t-succ").textContent = (last.success * 100).toFixed(0) + " %";
+  $("t-time").textContent = fmtTime(last.seconds);
+  chart($("c-rew"), [{ key: "reward", name: "ödül", color: "--s1" }], { yFmt: v => v.toFixed(0) });
+  chart($("c-frac"), [
+    { key: "success", name: "ayakta + kol dik", label: "başarı", color: "--s1" },
+    { key: "up", name: "taban dikliği", label: "taban", color: "--s2" },
+    { key: "arm_up", name: "kol dikliği", label: "kol", color: "--s3" }],
+    { yMin: 0, yMax: 1, yFmt: v => v.toFixed(2) });
+  $("tbl").innerHTML = "<tr><th>adım</th><th>süre</th><th>ödül</th><th>başarı</th><th>taban</th><th>kol</th></tr>" +
+    rows.map(r => `<tr><td>${r.steps.toLocaleString("tr")}</td><td>${fmtTime(r.seconds)}</td><td>${r.reward.toFixed(1)}</td>
+      <td>${r.success.toFixed(2)}</td><td>${r.up.toFixed(2)}</td><td>${r.arm_up.toFixed(2)}</td></tr>`).join("");
+}
+
+async function poll() {
+  try {
+    const r = await fetch("metrics.csv?" + Date.now());
+    if (r.ok) { rows = parse(await r.text()); draw(); }
+  } catch (e) {}
+  try {
+    const s = await (await fetch("status.json?" + Date.now())).json();
+    if (s.video_step !== null && s.video_step !== lastVideoStep) {
+      lastVideoStep = s.video_step;
+      $("vid").src = "latest.mp4?" + s.video_step;
+      $("eps").innerHTML = s.episodes.map((ok, i) =>
+        `<span class="ep">bölüm ${i + 1}: ${ok ? "✓ ayakta" : "✗ kalkamadı"}</span>`).join("");
+    }
+    $("v-note").textContent = s.video_step === null
+      ? (s.rendering ? "ilk checkpoint işleniyor…" : "checkpoint bekleniyor…")
+      : `${fmtSteps(s.video_step)} adımdaki politika · tam CPU modeli, 3 bölüm, 3. saniyede itme` +
+        (s.rendering ? " · yeni checkpoint işleniyor…" : "");
+  } catch (e) {}
+  $("clock").textContent = new Date().toLocaleTimeString("tr");
+}
+poll(); setInterval(poll, 5000);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+</script>
+</body>
+</html>

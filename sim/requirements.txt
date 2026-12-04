@@ -1,0 +1,11 @@
+# Versions the policy in sim/runs/v3_mg90s was trained with (Python 3.10, NVIDIA GPU, CUDA 12)
+jax[cuda12]==0.6.2
+brax==0.14.1
+mujoco==3.17.0
+mujoco-mjx==3.17.0
+flax==0.10.7
+optax==0.2.9
+numpy==2.2.6
+gymnasium==1.4.0
+glfw==2.11.0
+pyserial            # tools/serial_bridge.py

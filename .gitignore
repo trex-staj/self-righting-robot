@@ -1,0 +1,16 @@
+# environments and build output
+.venv/
+__pycache__/
+*.pyc
+firmware/.pio/
+
+# training runs: keep only the policy that runs on the board
+sim/runs/*
+!sim/runs/v3_mg90s/
+sim/runs/v3_mg90s/*
+!sim/runs/v3_mg90s/params.pkl
+*.log
+
+# unused design drafts (kept locally)
+cad/v1_custom/
+cad/v2_power_base/

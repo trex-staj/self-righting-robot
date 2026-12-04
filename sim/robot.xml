@@ -1,0 +1,91 @@
+<!--
+  Self-righting robot, "SelfStanding" v3 parts (cad/selfstanding_v3): the user's rework
+  of the StackForce "SelfRising 90S" (cad/stackforce, GPL-3.0-only): 80 x 80 base plate,
+  13.5 mm electronics tray under it, upper link 13 mm longer. Servo bracket and joint
+  axes unchanged. Electronics: 2x SG90, MPU6050, ESP32-C3 SuperMini, TP4056, MT3608,
+  1S LiPo. The StackForce model is kept as robot_stackforce.xml.
+
+  All meshes are in assembly coordinates (mm, see prepare_meshes.py); every body
+  frame sits at the assembly origin, the joints carry the axes measured on the STEP:
+    J1 (lower servo): axis X through (y=0,     z=25.925 mm)
+    J2 (upper servo): axis Y through (x=-0.05, z=66.925 mm)
+  Neutral pose (q=0) = both links straight up, as in the CAD.
+  Floor contact uses the meshes' convex hulls, which is exact against a flat floor.
+  Self-collision is off (joint ranges keep the links clear of the base).
+  Contact solref 0.01 s = 5x the timestep: stiffer contacts (0.004) injected energy on
+  impact and, with explicit Euler in MJX, blew the simulation up (see debug_nan.py).
+  Masses: PLA at 1.24 g/cm3 x 0.85 (thin walls) unless noted; servos are MG90S, 13.4 g.
+  The assembled v3 robot weighs 110.0 g (2026-12-03, with battery). Parts were not
+  weighed one by one: PLA parts are their volume x 1.06 (to land on the total), the
+  electronics (LiPo, ESP32-C3, TP4056, MT3608, IMU, wires, screws) take the rest, 20 g,
+  spread over the tray. Training randomises every mass and the base's centre of mass.
+-->
+<mujoco model="selfright_stackforce">
+  <compiler angle="radian" autolimits="true" meshdir="meshes"/>
+  <option timestep="0.002" integrator="implicitfast" gravity="0 0 -9.81"/>
+
+  <default>
+    <mesh scale="0.001 0.001 0.001" maxhullvert="48"/>
+    <geom friction="0.8 0.005 0.0001" solref="0.01 1" solimp="0.9 0.95 0.001" condim="3"
+          contype="2" conaffinity="1"/>
+    <joint damping="0.002" armature="0.0004" frictionloss="0.004"/>
+  </default>
+
+  <visual>
+    <global offwidth="640" offheight="480"/>
+  </visual>
+
+  <asset>
+    <mesh name="base" file="base.stl"/>
+    <mesh name="cover" file="cover.stl"/>
+    <mesh name="servo_lower" file="servo_lower.stl"/>
+    <mesh name="middle" file="middle.stl"/>
+    <mesh name="servo_upper" file="servo_upper.stl"/>
+    <mesh name="upper" file="upper.stl"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.6 0.3" rgb2="0.25 0.7 0.35" width="256" height="256"/>
+    <material name="grid" texture="grid" texrepeat="20 20"/>
+    <material name="pla" rgba="0.85 0.25 0.25 1"/>
+    <material name="pla_dark" rgba="0.2 0.2 0.22 1"/>
+    <material name="servo" rgba="0.2 0.35 0.85 1"/>
+    <material name="pcb" rgba="0.1 0.5 0.2 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="2 2 0.05" material="grid" contype="1" conaffinity="2"/>
+
+    <body name="base" pos="0 0 0.05">
+      <freejoint name="root"/>
+      <geom name="base" type="mesh" mesh="base" mass="0.0252" material="pla"/>
+      <geom name="cover" type="mesh" mesh="cover" mass="0.0229" material="pla_dark"/>
+      <geom name="servo1" type="mesh" mesh="servo_lower" mass="0.0134" material="servo"/>
+      <!-- electronics in the tray (estimate, see header); MPU6050 flat on the tray floor -->
+      <geom name="electronics" type="box" pos="0 0 -0.0085" size="0.030 0.030 0.003" mass="0.0200"
+            material="pcb" contype="0" conaffinity="0"/>
+      <site name="imu" pos="0 0 -0.0105"/>
+
+      <body name="link1">
+        <joint name="j1" type="hinge" axis="1 0 0" pos="0 0 0.025925" range="-1.5708 1.5708"/>
+        <geom name="middle" type="mesh" mesh="middle" mass="0.0093" material="pla"/>
+        <geom name="servo2" type="mesh" mesh="servo_upper" mass="0.0134" material="servo"/>
+
+        <body name="arm">
+          <joint name="j2" type="hinge" axis="0 1 0" pos="-0.00005 0 0.066925" range="-1.5708 1.5708"/>
+          <geom name="upper" type="mesh" mesh="upper" mass="0.0058" material="pla"/>
+          <site name="tip" pos="0 0 0.187"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="m1" joint="j1" ctrlrange="-0.3 0.3"/>
+    <motor name="m2" joint="j2" ctrlrange="-0.3 0.3"/>
+  </actuator>
+
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="acc" site="imu"/>
+    <framepos name="tip_pos" objtype="site" objname="tip"/>
+  </sensor>
+</mujoco>
