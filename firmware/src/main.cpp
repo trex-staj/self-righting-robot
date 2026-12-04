@@ -1,11 +1,12 @@
 // Self-righting robot -- ESP32-C3 SuperMini + MPU6050 + 2x SG90
 // 500 Hz: IMU read + Mahony.  50 Hz: policy -> servo targets.
 //
-// Serial menu (115200):
+// Serial menu (115200), '?' prints it on the board:
 //   r  start/stop: stand still, on a fall wait STILL_S lying still, then the policy rises
 //                               n  stop + servos to neutral
 //   o  servos off (no PWM)      c  re-calibrate gyro (keep still)
 //   i  IMU telemetry on/off     t  policy telemetry on/off
+//   h  raw MPU6050 data on/off (registers as read + the same in g / C / dps, sensor axes)
 //   a/z  J1 +-10 deg (manual)   s/x  J2 +-10 deg (manual)
 //   + / -  servo speed limit x1.25 / x0.8 (saved; slower = calmer rise)
 //   L  level calibration, two steps: robot standing on a flat surface -> L,
@@ -33,7 +34,7 @@ static Preferences prefs;
 static float gyro_body[3] = {0, 0, 0}, acc_body[3] = {0, 0, 9.81f};
 static float a_prev[2] = {0, 0}, a_prev2[2] = {0, 0};
 static float manual_q[2] = {0, 0};
-static bool running = false, servos_on = false, tel_imu = false, tel_pol = false;
+static bool running = false, servos_on = false, tel_imu = false, tel_pol = false, tel_raw = false;
 static uint32_t imu_ticks = 0, imu_errors = 0, max_policy_us = 0;
 enum Mode { M_STAND, M_FALL, M_RIGHT };
 static Mode mode = M_STAND;
@@ -238,10 +239,47 @@ static void controlStep() {
                     acc_body[0] / 9.81f, acc_body[1] / 9.81f, acc_body[2] / 9.81f,
                     gyro_body[0], gyro_body[1], gyro_body[2], up[0], up[1], up[2],
                     (unsigned long)imu_errors);
+    if (tel_raw) {   // straight from the MPU6050: sensor axes, no axis mapping, no calibration
+      const int16_t* r = imu.raw;
+      Serial.printf("raw acc %6d %6d %6d | temp %6d | gyro %6d %6d %6d || "
+                    "acc %.3f %.3f %.3f g | %.1f C | gyro %.2f %.2f %.2f dps\n",
+                    r[0], r[1], r[2], r[3], r[4], r[5], r[6],
+                    r[0] / MPU6050::ACC_LSB_PER_G, r[1] / MPU6050::ACC_LSB_PER_G,
+                    r[2] / MPU6050::ACC_LSB_PER_G, r[3] / 340.0f + 36.53f,
+                    r[4] / MPU6050::GYRO_LSB_PER_DPS, r[5] / MPU6050::GYRO_LSB_PER_DPS,
+                    r[6] / MPU6050::GYRO_LSB_PER_DPS);
+    }
     if (tel_pol)
       Serial.printf("%s up %.2f %.2f %.2f | act %.2f %.2f | inf %luus\n", running ? MODE_NAME[mode] : "---",
                     up[0], up[1], up[2], a_prev[0], a_prev[1], (unsigned long)max_policy_us);
   }
+}
+
+static void printHelp() {
+  Serial.println(
+      "\n--- self-righting robot: commands ---\n"
+      "  ?      this help\n"
+      "  r      stop / start the automatic mode (stand -> fall -> wait -> rise)\n"
+      "  n      servos to neutral (stops the automatic mode)\n"
+      "  o      servos off (no PWM)\n"
+      "  a / z  J1 (lower servo) +10 / -10 deg\n"
+      "  s / x  J2 (upper servo) +10 / -10 deg\n"
+      "  + / -  servo speed limit x1.25 / x0.8 (saved)\n"
+      "  c      gyro calibration (keep the robot still)\n"
+      "  L      level calibration: robot upright on a flat surface -> L,\n"
+      "         turn it 180 deg on the spot -> L again (saved)\n"
+      "  K      clear the level calibration\n"
+      "  i      IMU telemetry on/off (body frame, calibrated)\n"
+      "  h      raw MPU6050 data on/off (registers as read, sensor axes)\n"
+      "  t      policy telemetry on/off");
+  Serial.printf("now: auto mode %s%s, servos %s, speed limit %.0f deg/s, CPU %lu MHz\n",
+                running ? "ON, " : "OFF", running ? MODE_NAME[mode] : "",
+                servos_on ? "on" : "off", slew_deg_s, (unsigned long)getCpuFrequencyMhz());
+  Serial.printf("     level bias %.3f %.3f %.3f g, gyro bias %.4f %.4f %.4f rad/s, IMU errors %lu\n",
+                acc_bias[0] / 9.81f, acc_bias[1] / 9.81f, acc_bias[2] / 9.81f,
+                gyro_bias[0], gyro_bias[1], gyro_bias[2], (unsigned long)imu_errors);
+  Serial.printf("     telemetry: i %s, h %s, t %s\n", tel_imu ? "on" : "off",
+                tel_raw ? "on" : "off", tel_pol ? "on" : "off");
 }
 
 static void startRun() {
@@ -267,6 +305,8 @@ static void handleSerial() {
       case 'c': { bool was = running; running = false; calibrateGyro(10000); running = was; } break;
       case 'i': tel_imu = !tel_imu; break;
       case 't': tel_pol = !tel_pol; break;
+      case 'h': tel_raw = !tel_raw; break;
+      case '?': printHelp(); break;
       case 'L': { bool was = running; running = false; levelStep(); running = was; } break;
       case '+': case '-':
         slew_deg_s *= (c == '+') ? 1.25f : 0.8f;
@@ -336,7 +376,7 @@ void setup() {
   // Auto-start (runs on battery with no computer attached): stand / fall / rise.
   // Over serial: 'r' stops and restarts it, 'o' switches the servos off.
   startRun();
-  Serial.println("ready. 'r' = stop/start, 'o' = servos off, 'i'/'t' = telemetry");
+  Serial.println("ready. '?' = help");
 }
 
 void loop() {

@@ -100,6 +100,7 @@ Eşikler ve süreler `firmware/src/config.h` içinde.
 
 | Tuş | İşlev |
 |---|---|
+| `?` | yardım: komut listesi ve anlık durum (mod, hız sınırı, kalibrasyon değerleri) |
 | `r` | otomatik modu durdur / başlat |
 | `n` | servoları merkeze al (otomatik modu durdurur) |
 | `o` | servoları kapat |
@@ -111,6 +112,7 @@ Eşikler ve süreler `firmware/src/config.h` içinde.
 | `K` | düzlük kalibrasyonunu sil |
 | `i` | IMU telemetrisi |
 | `t` | model telemetrisi (mod, yukarı vektörü, komutlar, hesap süresi) |
+| `h` | MPU6050'nin ham verisi: ivme, sıcaklık ve gyro register'ları olduğu gibi (int16), yanında g / °C / °/s karşılıkları; sensör eksenlerinde, kalibrasyonsuz |
 
 Kartı USB'den açmak onu resetler. Kayıt almak ve komut göndermek için seri port
 köprüsü:
@@ -298,6 +300,7 @@ Thresholds and times are in `firmware/src/config.h`.
 
 | Key | Action |
 |---|---|
+| `?` | help: the command list and the current state (mode, speed limit, calibration values) |
 | `r` | stop / start the automatic mode |
 | `n` | servos to neutral (stops the automatic mode) |
 | `o` | servos off |
@@ -309,6 +312,7 @@ Thresholds and times are in `firmware/src/config.h`.
 | `K` | clear the level calibration |
 | `i` | IMU telemetry |
 | `t` | policy telemetry (mode, up vector, actions, inference time) |
+| `h` | raw MPU6050 data: the accel, temperature and gyro registers as read (int16), with their g / °C / °/s values; sensor axes, no calibration |
 
 Opening the USB port resets the board. To log and send commands, use the serial bridge:
 

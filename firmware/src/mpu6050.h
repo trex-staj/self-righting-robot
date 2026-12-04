@@ -11,6 +11,9 @@ class MPU6050 {
   static constexpr float G = 9.80665f;
 
   uint8_t who = 0;
+  // last raw read, registers 0x3B..0x48 as sent by the sensor (sensor axes, no scaling):
+  // acc X, Y, Z, temperature, gyro X, Y, Z
+  int16_t raw[7] = {0, 0, 0, 0, 0, 0, 0};
 
   bool begin() {
     who = read8(0x75);
@@ -30,7 +33,7 @@ class MPU6050 {
     Wire.write(0x3B);
     if (Wire.endTransmission(false) != 0) return false;
     if (Wire.requestFrom((int)ADDR, 14) != 14) return false;
-    int16_t v[7];
+    int16_t* v = raw;
     for (int i = 0; i < 7; i++) v[i] = (int16_t)((Wire.read() << 8) | Wire.read());
     for (int i = 0; i < 3; i++) {
       acc[i] = v[i] / ACC_LSB_PER_G * G;
