@@ -17,6 +17,9 @@ programlanmadı: MuJoCo simülasyonunda (GPU'da MJX) PPO ile eğitilen bir sinir
 öğrendi. Aynı ağ ESP32-C3 üzerinde 50 Hz'de, sabit noktalı aritmetikle çalışıyor
 (10 → 64 → 64 → 2, adım başına yaklaşık 2 ms).
 
+Modelin ayrıntıları (gözlem, ödül, eğitim, sonuçlar, karttaki sabit noktalı
+hesaplama): [docs/MODEL.md](docs/MODEL.md).
+
 ### Ekip
 
 | Kişi | Katkı |
@@ -211,6 +214,9 @@ and gets back up using its arm. The rising move was not programmed by hand. A ne
 network learned it with PPO in a MuJoCo simulation (MJX on the GPU), and the same network
 runs on an ESP32-C3 at 50 Hz in fixed-point arithmetic (10 → 64 → 64 → 2, about 2 ms
 per step).
+
+Model details (observation, reward, training, results, fixed-point inference on the
+board): [docs/MODEL.md](docs/MODEL.md).
 
 ### Team
 
