@@ -42,6 +42,13 @@ static const float UPRIGHT_COS = 0.95f;   // 18 deg
 static const float STILL_GYRO  = 0.3f;    // rad/s, |gyro| below this counts as still
 static const float STILL_S     = 0.5f;    // wait this long lying still before rising
 static const float UPRIGHT_S   = 1.0f;
+// Rising ends straight in one motion: the policy holds upright with the joints ~6 / -10 deg
+// off neutral, and going back to neutral afterwards looked like a second move. While the
+// base comes up (up_z from FADE_LO to FADE_HI) the servo targets fade from the policy's
+// to neutral. If the robot tips back, up_z drops and the policy gets control back.
+// In sim (v4_simultaneous) every side ends fully straight in 0.86-0.92 s, also with weak servos.
+static const float FADE_LO     = 0.60f;   // 53 deg: policy only below this
+static const float FADE_HI     = 0.95f;   // 18 deg: neutral only above this
 
 // Power: the boost converter (MT3608) cannot supply both servos' start-up current, so
 //  * the two servos never start a move in the same instant (STAGGER),

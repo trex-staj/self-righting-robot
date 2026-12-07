@@ -217,7 +217,7 @@ class SelfRightEnv(gym.Env):
         angvel = d.qvel[3:6]
         r_up = 0.5 * (up + 1.0)
         upright = r_up ** 4
-        r_arm = upright * 0.5 * (arm_up + 1.0)
+        r_arm = 0.5 * (arm_up + 1.0)
         reward = (1.0 * r_up + 1.0 * r_arm
                   - 0.05 * float(np.sum((a - self.a_prev) ** 2))
                   - 0.01 * tau_sq

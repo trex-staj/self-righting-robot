@@ -34,7 +34,7 @@ hesaplama): [docs/MODEL.md](docs/MODEL.md).
 cad/selfstanding_v3/  güncel parçalar (STL + SolidWorks SLDPRT)
 cad/stackforce/       çıkış noktası: StackForce "SelfRising 90S" (değiştirilmemiş, GPL-3.0-only)
 sim/                  MuJoCo modeli, CPU ve GPU (MJX) ortamları, eğitim, test, dışa aktarma
-sim/runs/v3_mg90s/    karttaki eğitilmiş model (params.pkl)
+sim/runs/v4_simultaneous/    karttaki eğitilmiş model (params.pkl)
 firmware/             ESP32-C3 için PlatformIO projesi
 docs/                 fotoğraflar ve video
 tools/serial_bridge.py  seri portu açık tutan köprü (kayıt + komut gönderme)
@@ -158,14 +158,14 @@ tutucu değişmediği için aynı kaldı. Simülasyonda modellenenler:
   ceza.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt   # JAX CUDA 12, NVIDIA GPU
+python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt          # JAX CUDA 12, NVIDIA GPU
 cd sim
-../.venv/bin/python train_mjx.py --name v3_mg90s --steps 25000000   # GTX 1650'de ~30 dk
-../.venv/bin/python watch.py --run v3_mg90s                          # http://localhost:8765
-../.venv/bin/python evaluate.py --run v3_mg90s --video demo.mp4      # CPU modelinde 100 deneme
-../.venv/bin/python stress_test.py runs/v3_mg90s/params.pkl --tau 0.08 0.12
-../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80        # gerçek bir yatıştan kalkış
-../.venv/bin/python export_policy.py --run v3_mg90s                  # -> firmware/src/policy_weights.h
+../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000        # GTX 1650'de ~30 dk
+../.venv/bin/python watch.py --run v4_simultaneous                              # http://localhost:8765
+../.venv/bin/python evaluate.py --run v4_simultaneous --video demo.mp4          # CPU modelinde 100 deneme
+../.venv/bin/python stress_test.py runs/v4_simultaneous/params.pkl --tau 0.08 0.12
+../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80                  # gerçek bir yatıştan kalkış
+../.venv/bin/python export_policy.py --run v4_simultaneous                      # -> firmware/src/policy_weights.h
 g++ -O2 -I../firmware/src -I../firmware/test_host ../firmware/test_host/test_policy.cpp -o /tmp/tp && /tmp/tp
 ```
 
@@ -234,7 +234,7 @@ board): [docs/MODEL.md](docs/MODEL.md).
 cad/selfstanding_v3/  current parts (STL + SolidWorks SLDPRT)
 cad/stackforce/       starting point: StackForce "SelfRising 90S" (unmodified, GPL-3.0-only)
 sim/                  MuJoCo model, CPU and GPU (MJX) environments, training, tests, export
-sim/runs/v3_mg90s/    the trained policy that runs on the board (params.pkl)
+sim/runs/v4_simultaneous/    the trained policy that runs on the board (params.pkl)
 firmware/             PlatformIO project for the ESP32-C3
 docs/                 photos and video
 tools/serial_bridge.py  keeps the serial port open (logging + sending commands)
@@ -357,14 +357,14 @@ change, so they still hold. The simulation models:
   and spinning.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt   # JAX CUDA 12, NVIDIA GPU
+python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt          # JAX CUDA 12, NVIDIA GPU
 cd sim
-../.venv/bin/python train_mjx.py --name v3_mg90s --steps 25000000   # ~30 min on a GTX 1650
-../.venv/bin/python watch.py --run v3_mg90s                          # http://localhost:8765
-../.venv/bin/python evaluate.py --run v3_mg90s --video demo.mp4      # 100 runs on the CPU model
-../.venv/bin/python stress_test.py runs/v3_mg90s/params.pkl --tau 0.08 0.12
-../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80        # rise from a real lying pose
-../.venv/bin/python export_policy.py --run v3_mg90s                  # -> firmware/src/policy_weights.h
+../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000        # ~30 min on a GTX 1650
+../.venv/bin/python watch.py --run v4_simultaneous                              # http://localhost:8765
+../.venv/bin/python evaluate.py --run v4_simultaneous --video demo.mp4          # 100 runs on the CPU model
+../.venv/bin/python stress_test.py runs/v4_simultaneous/params.pkl --tau 0.08 0.12
+../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80                  # rise from a real lying pose
+../.venv/bin/python export_policy.py --run v4_simultaneous                      # -> firmware/src/policy_weights.h
 g++ -O2 -I../firmware/src -I../firmware/test_host ../firmware/test_host/test_policy.cpp -o /tmp/tp && /tmp/tp
 ```
 

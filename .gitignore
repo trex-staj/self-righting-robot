@@ -9,6 +9,9 @@ sim/runs/*
 !sim/runs/v3_mg90s/
 sim/runs/v3_mg90s/*
 !sim/runs/v3_mg90s/params.pkl
+!sim/runs/v4_simultaneous/
+sim/runs/v4_simultaneous/*
+!sim/runs/v4_simultaneous/params.pkl
 *.log
 
 # unused design drafts (kept locally)

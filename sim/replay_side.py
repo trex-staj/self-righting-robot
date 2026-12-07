@@ -7,7 +7,7 @@ import policy_np
 from common import Q_MAX, GYRO_OBS_SCALE
 
 p = argparse.ArgumentParser()
-p.add_argument("--run", default="v3_mg90s")
+p.add_argument("--run", default="v4_simultaneous")
 p.add_argument("--up", type=float, nargs=3, required=True)
 p.add_argument("--flip", type=int, nargs="*", default=[])
 p.add_argument("--tau", type=float, default=0.12)

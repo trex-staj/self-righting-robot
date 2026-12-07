@@ -223,7 +223,10 @@ static void controlStep() {
     // (+0.07/-0.12 every other step, from its own action-history feedback). Averaging
     // the last two actions cancels a period-2 signal exactly, for ~10 ms of lag.
     // The observation keeps the raw actions, as in training.
-    for (int i = 0; i < 2; i++) servo_tgt[i] = 0.5f * (act[i] + a_prev[i]) * Q_MAX_RAD;
+    // fade to neutral as the base comes up (config.h FADE_LO / FADE_HI): one motion, ends straight
+    float w = (up[2] - FADE_LO) / (FADE_HI - FADE_LO);
+    w = w < 0 ? 0 : (w > 1 ? 1 : w);
+    for (int i = 0; i < 2; i++) servo_tgt[i] = (1.0f - w) * 0.5f * (act[i] + a_prev[i]) * Q_MAX_RAD;
     if (right_steps == 0) servo_tgt[1] = servo_cmd[1];   // J2 starts one step (20 ms) after J1
     right_steps++;
     a_prev2[0] = a_prev[0]; a_prev2[1] = a_prev[1];

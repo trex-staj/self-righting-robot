@@ -276,17 +276,29 @@ class SelfRightMJX(Env):
         d, buf, ahrs, v_prev, acc_f, gyr_f, push_left, _, tau_sq = carry
         tau_sq = tau_sq / SUBSTEPS
 
+
         up = d.xmat[self.base_id][2, 2]
         arm_up = d.xmat[self.arm_id][2, 2]
         angvel = d.qvel[3:6]
+
+        # Base uprightness
         r_up = 0.5 * (up + 1.0)
         upright = r_up ** 4
-        r_arm = upright * 0.5 * (arm_up + 1.0)
+
+        # Reward arm uprightness independently
+        r_arm = 0.5 * (arm_up + 1.0)
+
         da = a - info["a_prev"]
-        # smoothness: the previous policy held upright with a +-0.1 period-2 dither; the
-        # L1 term makes small dithers cost as much as they gain
-        reward = (r_up + r_arm - 0.3 * jnp.sum(da ** 2) - 0.05 * jnp.sum(jnp.abs(da))
-                  - 0.01 * tau_sq - 0.02 * upright * jnp.sum(angvel ** 2))
+
+        reward = (
+            r_up
+            + r_arm
+            - 0.3 * jnp.sum(da ** 2)
+            - 0.05 * jnp.sum(jnp.abs(da))
+            - 0.01 * tau_sq
+            - 0.02 * upright * jnp.sum(angvel ** 2)
+        )
+
         success = ((up > 0.95) & (arm_up > 0.95)).astype(jnp.float32)
 
         info.update(rng=rng, buf=buf, ahrs=ahrs, v_prev=v_prev, acc_f=acc_f, gyr_f=gyr_f,

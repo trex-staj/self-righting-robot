@@ -15,8 +15,8 @@ ve kalibrasyon için [README](../README.md)'ye bakın.
 | Yöntem | PPO (Brax), MuJoCo MJX ile GPU'da 2048 paralel simülasyon |
 | Ağ | MLP 10 → 64 → 64 → 2, tanh |
 | Kontrol hızı | 50 Hz (fizik ve IMU 500 Hz) |
-| Kartta kullanılan model | `sim/runs/v3_mg90s/params.pkl`, 17,0 milyon adım (~25 dk, GTX 1650) |
-| Simülasyonda başarı | 100 / 100 deneme, ortanca kalkış 1,13 s |
+| Kartta kullanılan model | `sim/runs/v4_simultaneous/params.pkl`, 26,5 milyon adım (~36 dk, GTX 1650) |
+| Simülasyonda başarı | 99 / 100 deneme, ortanca kalkış 1,30 s |
 | Kartta hesap süresi | 1,1 ms (160 MHz'de ölçüldü; firmware 80 MHz'de çalışıyor, ~2 ms beklenir), sabit noktalı aritmetik |
 
 ### Gözlem (10 değer)
@@ -45,15 +45,16 @@ Her kontrol adımında:
 ```
 r_up    = 0,5 · (taban_dikliği + 1)           taban_dikliği = gövde Z'sinin dünya Z'siyle iç çarpımı
 dik     = r_up⁴
-r_kol   = dik · 0,5 · (kol_dikliği + 1)
+r_kol   = 0,5 · (kol_dikliği + 1)
 ödül    = r_up + r_kol
         − 0,3 · Σ(Δa)²  − 0,05 · Σ|Δa|          ani komut değişimi
         − 0,01 · tork²                           (servo torku / sınırı)², adım içinde ortalama
         − 0,02 · dik · Σω²                       dik dururken dönme
 ```
 
-Kol ödülü ancak taban dikken anlamlı hale geliyor (`dik` çarpanı), böylece model önce
-kalkmayı, sonra kolu dik tutmayı öğreniyor. Ani komut değişimi cezası ilk modeldeki
+Kol ödülü tabandan bağımsız (v4). Önceki modelde (v3) kol ödülü `dik` ile çarpılıyordu;
+model önce tabanı kaldırıp kolu sonra düzeltiyordu. Kalkışın sonunda kolu tek hareketle
+dikleştirmeyi firmware üstleniyor (aşağıda). Ani komut değişimi cezası ilk modeldeki
 saniyede 25 kezlik titremeyi ortadan kaldırdı.
 
 ### Bölümler
@@ -96,7 +97,7 @@ temas zaman sabiti 0,01 s.
 
 ```bash
 cd sim
-../.venv/bin/python train_mjx.py --name v3_mg90s --steps 25000000
+../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000
 ```
 
 | PPO ayarı | Değer |
@@ -111,16 +112,18 @@ cd sim
 | Değer ağı | 128 → 128 |
 | Gözlem normalizasyonu | açık |
 
-Eğitim yaklaşık 8–13 milyon adımda doyuma ulaşıyor. Kartta kullanılan kayıt 17,0 milyon
-adımda alındı (başlangıçtaki derleme dahil 1474 s).
+Eğitim yaklaşık 8–13 milyon adımda doyuma ulaşıyor. Kartta kullanılan model eğitimin
+sonundaki kayıt, 26,5 milyon adım (başlangıçtaki derleme dahil 2169 s).
 
 ### Sonuçlar (simülasyon)
 
 | Test | Sonuç |
 |---|---|
-| Eğitimdeki değerlendirme, 17,0 M adım (128 ortam) | ödül 728, dik + kol yukarı süre oranı 0,88 (bekleme ve itmeler dahil) |
-| `evaluate.py`, CPU modeli, 100 deneme | %100 başarı, ortanca kalkış 1,13 s |
-| `stress_test.py`, sabit tork 0,08 ve 0,12 N·m | iki yandan da %100 |
+| Eğitimdeki değerlendirme, 26,5 M adım (128 ortam) | ödül 738, dik + kol yukarı süre oranı 0,87 (bekleme ve itmeler dahil) |
+| `evaluate.py`, CPU modeli, 100 deneme | %99 başarı, ortanca kalkış 1,30 s (v3: %100, 1,13 s) |
+| `stress_test.py`, sabit tork 0,08 ve 0,12 N·m | %96,5–98,4 (v3: iki yandan da %100) |
+
+Aşağıdaki hız sınırı tablosu v3 modeliyle ölçüldü.
 
 Firmware'deki servo hız sınırının etkisi (`replay_side.py`, beş farklı yatış):
 
@@ -149,6 +152,13 @@ Firmware modeli yalnızca robot düşüp 0,5 s hareketsiz kaldıktan sonra çal�
 kalkışta eylem geçmişini sıfırlıyor. Servoya, son iki eylemin ortalamasını ±80°'ye
 çevirip gönderiyor. Hedefleri 80°/s ile sınırlıyor ve üstteki servoyu alttakinden bir
 adım (20 ms) sonra başlatıyor.
+
+Model dik durduğunda eklemleri nötrden ~6° ve −10° uzakta tutuyor; eskiden robot
+kalktıktan 1 s sonra nötre dönüyordu ve bu ikinci bir hareket gibi görünüyordu. Şimdi
+taban dikleşirken (dikliği 0,60'tan 0,95'e çıkarken) servo hedefi modelinkinden nötre
+doğru kayıyor (`config.h`: `FADE_LO`, `FADE_HI`), kalkış tek hareketle dik bitiyor.
+Robot geri eğilirse kontrol yine modele geçiyor. Simülasyonda altı farklı yatıştan
+hepsi 0,86–0,92 s'de tamamen dik, zayıf servoyla da.
 
 ### Gerçek robotta öğrendiklerimiz
 
@@ -188,8 +198,8 @@ building and calibrating the robot, see the [README](../README.md).
 | Method | PPO (Brax), 2048 parallel simulations on the GPU with MuJoCo MJX |
 | Network | MLP 10 → 64 → 64 → 2, tanh |
 | Control rate | 50 Hz (physics and IMU at 500 Hz) |
-| Policy on the board | `sim/runs/v3_mg90s/params.pkl`, 17.0 M steps (~25 min, GTX 1650) |
-| Success in simulation | 100 / 100 runs, median rise 1.13 s |
+| Policy on the board | `sim/runs/v4_simultaneous/params.pkl`, 26.5 M steps (~36 min, GTX 1650) |
+| Success in simulation | 99 / 100 runs, median rise 1.30 s |
 | Inference on the board | 1.1 ms (measured at 160 MHz; the firmware runs at 80 MHz, ~2 ms expected), fixed-point arithmetic |
 
 ### Observation (10 values)
@@ -217,15 +227,16 @@ At every control step:
 ```
 r_up    = 0.5 · (base_up + 1)                 base_up = body Z · world Z
 upright = r_up⁴
-r_arm   = upright · 0.5 · (arm_up + 1)
+r_arm   = 0.5 · (arm_up + 1)
 reward  = r_up + r_arm
         − 0.3 · Σ(Δa)²  − 0.05 · Σ|Δa|          sudden action changes
         − 0.01 · torque²                         (servo torque / limit)², averaged over the step
         − 0.02 · upright · Σω²                   spinning while upright
 ```
 
-The arm term only pays once the base is upright (the `upright` factor), so the policy
-learns to get up first and then to hold the arm vertical. The penalty on sudden action
+The arm term does not depend on the base (v4). In the previous policy (v3) it was
+multiplied by `upright`, and the policy raised the base first and straightened the arm
+afterwards. Ending the rise straight in one motion is done by the firmware (below). The penalty on sudden action
 changes removed the 25 Hz dither of the first policy.
 
 ### Episodes
@@ -268,7 +279,7 @@ constant.
 
 ```bash
 cd sim
-../.venv/bin/python train_mjx.py --name v3_mg90s --steps 25000000
+../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000
 ```
 
 | PPO setting | Value |
@@ -283,16 +294,18 @@ cd sim
 | Value network | 128 → 128 |
 | Observation normalisation | on |
 
-Training saturates at about 8–13 M steps. The checkpoint on the board was taken at
-17.0 M steps (1474 s including the initial compile).
+Training saturates at about 8–13 M steps. The policy on the board is the final
+checkpoint, 26.5 M steps (2169 s including the initial compile).
 
 ### Results (simulation)
 
 | Test | Result |
 |---|---|
-| Training evaluation at 17.0 M steps (128 envs) | reward 728, fraction of time upright with arm up 0.88 (including the settle phase and pushes) |
-| `evaluate.py`, CPU model, 100 runs | 100 % success, median rise 1.13 s |
-| `stress_test.py`, fixed torque 0.08 and 0.12 N·m | 100 % from both sides |
+| Training evaluation at 26.5 M steps (128 envs) | reward 738, fraction of time upright with arm up 0.87 (including the settle phase and pushes) |
+| `evaluate.py`, CPU model, 100 runs | 99 % success, median rise 1.30 s (v3: 100 %, 1.13 s) |
+| `stress_test.py`, fixed torque 0.08 and 0.12 N·m | 96.5–98.4 % (v3: 100 % from both sides) |
+
+The speed-limit table below was measured with the v3 policy.
 
 Effect of the firmware's servo speed limit (`replay_side.py`, five lying poses):
 
@@ -321,6 +334,13 @@ The firmware runs the policy only after the robot has fallen and lain still for 
 It resets the action history at every rise. The servo target is the average of the last
 two actions, scaled to ±80°. Targets are limited to 80°/s, and the upper servo starts one
 step (20 ms) after the lower one.
+
+Standing, the policy holds the joints ~6° and −10° off neutral; the robot used to go back
+to neutral 1 s after rising, which looked like a second move. Now, while the base comes
+up (its uprightness from 0.60 to 0.95), the servo target fades from the policy's to
+neutral (`config.h`: `FADE_LO`, `FADE_HI`), so the rise ends straight in one motion. If
+the robot tips back, the policy gets control back. In simulation all six lying poses end
+fully straight in 0.86–0.92 s, also with weak servos.
 
 ### What the real robot taught us
 
