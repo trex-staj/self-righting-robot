@@ -20,7 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "cad", "stackforce")
 OUT = os.path.join(ROOT, "sim", "meshes")
 # current design: the user's "SelfStanding" v3 parts (80 x 80 base, 13.5 mm electronics
-# tray, upper link +13 mm); servo references still from the StackForce assembly
+# tray, upper link +13 mm, closed sides since 2026-12-08); servo references still from the
+# StackForce assembly
 V3 = os.path.join(ROOT, "cad", "selfstanding_v3", "stl")
 
 
@@ -56,7 +57,8 @@ def main():
     # rim against the plate bottom (z=0), floor at the bottom
     parts["cover"] = np.stack([c[..., 0], -c[..., 2], c[..., 1] - 13.5], axis=-1)
     parts["middle"] = load(os.path.join(V3, "03-middle-link.STL"))
-    u = load(os.path.join(V3, "04-upper-link.STL"))
+    # closed-side upper link (cad/selfstanding_v3/upper_link_panel.py), same frame as 04-upper-link.STL
+    u = load(os.path.join(V3, "04-upper-link-closed.stl"))
     parts["upper"] = np.stack([-u[..., 1] - 0.05, u[..., 0] - 2.42, u[..., 2] + 41.0], axis=-1)
     parts["servo_lower"] = load(os.path.join(SRC, "servo_ref", "servo_lower.stl"))
     parts["servo_upper"] = load(os.path.join(SRC, "servo_ref", "servo_upper.stl"))

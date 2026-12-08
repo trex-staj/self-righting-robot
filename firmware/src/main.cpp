@@ -41,6 +41,7 @@ static Mode mode = M_STAND;
 static const char *MODE_NAME[] = {"STAND", "FALL ", "RIGHT"};
 static int still_steps = 0, upright_steps = 0;   // counted in control steps
 static float servo_tgt[2] = {0, 0}, servo_cmd[2] = {0, 0};   // auto mode, rad
+static float servo_vel[2] = {0, 0};                          // rad/s of servo_cmd
 static int right_steps = 0;                                  // control steps since rising began
 static float slew_deg_s = SERVO_SLEW_DEG_S;                  // '+'/'-' over serial, saved
 
@@ -163,17 +164,28 @@ static void goNeutral() {
   a_prev[0] = a_prev[1] = a_prev2[0] = a_prev2[1] = 0;
   manual_q[0] = manual_q[1] = 0;
   servo_tgt[0] = servo_tgt[1] = servo_cmd[0] = servo_cmd[1] = 0;
+  servo_vel[0] = servo_vel[1] = 0;
   setJoint(0, 0);
   if (servos_on) delay(SERVO_STAGGER_MS);   // don't start both servos in the same instant
   setJoint(1, 0);
 }
 
-// auto mode: move each servo toward its target at most slew_deg_s
+// auto mode: move each servo toward its target at most slew_deg_s, and change that speed
+// at most SERVO_ACCEL_DEG_S2 (config.h): a move ramps up and slows down before the target
+// instead of jumping to full speed, which cuts the servos' start-up current peak.
 static void driveServos() {
+  const float dt = 1.0f / CONTROL_HZ;
+  const float vmax = slew_deg_s * PI / 180.0f;
+  const float amax = SERVO_ACCEL_DEG_S2 * PI / 180.0f;
   for (int i = 0; i < 2; i++) {
     float e = servo_tgt[i] - servo_cmd[i];
-    const float step = slew_deg_s * PI / 180.0f / CONTROL_HZ;
-    servo_cmd[i] += constrain(e, -step, step);
+    // fastest speed from which the command can still stop at the target
+    float v_des = constrain(copysignf(sqrtf(2.0f * amax * fabsf(e)), e), -vmax, vmax);
+    servo_vel[i] += constrain(v_des - servo_vel[i], -amax * dt, amax * dt);
+    float step = servo_vel[i] * dt;
+    if (fabsf(step) > fabsf(e)) step = e;   // never pass the target
+    servo_cmd[i] += step;
+    servo_vel[i] = step / dt;
     setJoint(i, servo_cmd[i]);
   }
 }

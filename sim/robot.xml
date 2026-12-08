@@ -15,10 +15,12 @@
   Contact solref 0.01 s = 5x the timestep: stiffer contacts (0.004) injected energy on
   impact and, with explicit Euler in MJX, blew the simulation up (see debug_nan.py).
   Masses: PLA at 1.24 g/cm3 x 0.85 (thin walls) unless noted; servos are MG90S, 13.4 g.
-  The assembled v3 robot weighs 110.0 g (2026-12-03, with battery). Parts were not
-  weighed one by one: PLA parts are their volume x 1.06 (to land on the total), the
-  electronics (LiPo, ESP32-C3, TP4056, MT3608, IMU, wires, screws) take the rest, 20 g,
-  spread over the tray. Training randomises every mass and the base's centre of mass.
+  The assembled robot weighs 129.41 g (2026-12-08, with battery; closed upper link, cover
+  with three closed walls, 330 uF + 470 uF capacitors, rocker switch). Parts were not
+  weighed one by one: PLA parts are their volume x 1.115 g/cm3 (PLA x 0.85 x 1.06, which
+  landed the earlier 110.0 g build), the electronics (LiPo, ESP32-C3, TP4056, MT3608, IMU,
+  capacitors, switch, wires, screws) take the rest, 31.5 g, spread over the tray.
+  Training randomises every mass and the base's centre of mass.
 -->
 <mujoco model="selfright_stackforce">
   <compiler angle="radian" autolimits="true" meshdir="meshes"/>
@@ -57,10 +59,10 @@
     <body name="base" pos="0 0 0.05">
       <freejoint name="root"/>
       <geom name="base" type="mesh" mesh="base" mass="0.0252" material="pla"/>
-      <geom name="cover" type="mesh" mesh="cover" mass="0.0229" material="pla_dark"/>
+      <geom name="cover" type="mesh" mesh="cover" mass="0.0255" material="pla_dark"/>
       <geom name="servo1" type="mesh" mesh="servo_lower" mass="0.0134" material="servo"/>
       <!-- electronics in the tray (estimate, see header); MPU6050 flat on the tray floor -->
-      <geom name="electronics" type="box" pos="0 0 -0.0085" size="0.030 0.030 0.003" mass="0.0200"
+      <geom name="electronics" type="box" pos="0 0 -0.0085" size="0.030 0.030 0.003" mass="0.0315"
             material="pcb" contype="0" conaffinity="0"/>
       <site name="imu" pos="0 0 -0.0105"/>
 
@@ -71,7 +73,7 @@
 
         <body name="arm">
           <joint name="j2" type="hinge" axis="0 1 0" pos="-0.00005 0 0.066925" range="-1.5708 1.5708"/>
-          <geom name="upper" type="mesh" mesh="upper" mass="0.0058" material="pla"/>
+          <geom name="upper" type="mesh" mesh="upper" mass="0.0111" material="pla"/>
           <site name="tip" pos="0 0 0.187"/>
         </body>
       </body>

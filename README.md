@@ -1,13 +1,10 @@
-# Kendi kendine kalkan robot / Self-righting robot
-
-**[Türkçe](#türkçe)** · **[English](#english)**
+# Self-righting robot
 
 <p align="center">
-  <a href="docs/self-righting-demo.mp4"><img src="docs/self-righting-demo.gif" width="300" alt="Robot devrilip kendi kendine kalkıyor / The robot is knocked over and gets back up"></a>
-  <img src="docs/robot-front.jpeg" width="240" alt="Önden / Front">
-  <img src="docs/robot-side.jpeg" width="240" alt="Yandan / Side">
+  <a href="docs/self-righting-demo.mp4"><img src="docs/self-righting-demo.gif" width="320" alt="Robot devrilip kendi kendine kalkıyor / The robot is knocked over and gets back up"></a>
 </p>
-<p align="center"><sub>Videonun tamamı / Full video: <a href="docs/self-righting-demo.mp4">docs/self-righting-demo.mp4</a></sub></p>
+
+<p align="center"><b><a href="#türkçe">Türkçe</a></b> · <b><a href="#english">English</a></b></p>
 
 ## Türkçe
 
@@ -31,16 +28,22 @@ hesaplama): [docs/MODEL.md](docs/MODEL.md).
 ### Klasörler
 
 ```
-cad/selfstanding_v3/  güncel parçalar (STL + SolidWorks SLDPRT)
+cad/selfstanding_v3/  güncel parçalar (STL + SolidWorks SLDPRT); kapalı üst parça: STL + STEP,
+                      upper_link_panel.py ile üretiliyor
 cad/stackforce/       çıkış noktası: StackForce "SelfRising 90S" (değiştirilmemiş, GPL-3.0-only)
 sim/                  MuJoCo modeli, CPU ve GPU (MJX) ortamları, eğitim, test, dışa aktarma
-sim/runs/v4_simultaneous/    karttaki eğitilmiş model (params.pkl)
+sim/runs/v5_closed/   karttaki eğitilmiş model (params.pkl)
 firmware/             ESP32-C3 için PlatformIO projesi
 docs/                 fotoğraflar ve video
 tools/serial_bridge.py  seri portu açık tutan köprü (kayıt + komut gönderme)
 ```
 
 ### Donanım
+
+<p align="center">
+  <img src="docs/robot-front.jpeg" width="260" alt="Önden">
+  <img src="docs/robot-side.jpeg" width="260" alt="Yandan">
+</p>
 
 | Parça | Not |
 |---|---|
@@ -50,9 +53,9 @@ tools/serial_bridge.py  seri portu açık tutan köprü (kayıt + komut gönderm
 | TP4056 (USB-C) | LiPo şarj modülü |
 | MT3608 | 3,7 V → 5 V yükseltici (aşağıdaki güç notuna bakın) |
 | 1S LiPo | |
-| 330 µF kondansatör | 5 V ile GND arasında, servolara yakın |
+| 330 µF + 470 µF kondansatör | 5 V ile GND arasında, servolara yakın |
 
-Toplam ağırlık pil dahil **110 g**.
+Toplam ağırlık pil dahil **129,4 g**.
 
 #### Bağlantılar
 
@@ -160,12 +163,12 @@ tutucu değişmediği için aynı kaldı. Simülasyonda modellenenler:
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt          # JAX CUDA 12, NVIDIA GPU
 cd sim
-../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000        # GTX 1650'de ~30 dk
-../.venv/bin/python watch.py --run v4_simultaneous                              # http://localhost:8765
-../.venv/bin/python evaluate.py --run v4_simultaneous --video demo.mp4          # CPU modelinde 100 deneme
-../.venv/bin/python stress_test.py runs/v4_simultaneous/params.pkl --tau 0.08 0.12
+../.venv/bin/python train_mjx.py --name v5_closed --steps 25000000              # GTX 1650'de ~38 dk
+../.venv/bin/python watch.py --run v5_closed                                    # http://localhost:8765
+../.venv/bin/python evaluate.py --run v5_closed --video demo.mp4                # CPU modelinde 100 deneme
+../.venv/bin/python stress_test.py runs/v5_closed/params.pkl --tau 0.08 0.12
 ../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80                  # gerçek bir yatıştan kalkış
-../.venv/bin/python export_policy.py --run v4_simultaneous                      # -> firmware/src/policy_weights.h
+../.venv/bin/python export_policy.py --run v5_closed                            # -> firmware/src/policy_weights.h
 g++ -O2 -I../firmware/src -I../firmware/test_host ../firmware/test_host/test_policy.cpp -o /tmp/tp && /tmp/tp
 ```
 
@@ -231,16 +234,22 @@ board): [docs/MODEL.md](docs/MODEL.md).
 ### Folders
 
 ```
-cad/selfstanding_v3/  current parts (STL + SolidWorks SLDPRT)
+cad/selfstanding_v3/  current parts (STL + SolidWorks SLDPRT); the closed upper link: STL + STEP,
+                      made by upper_link_panel.py
 cad/stackforce/       starting point: StackForce "SelfRising 90S" (unmodified, GPL-3.0-only)
 sim/                  MuJoCo model, CPU and GPU (MJX) environments, training, tests, export
-sim/runs/v4_simultaneous/    the trained policy that runs on the board (params.pkl)
+sim/runs/v5_closed/   the trained policy that runs on the board (params.pkl)
 firmware/             PlatformIO project for the ESP32-C3
 docs/                 photos and video
 tools/serial_bridge.py  keeps the serial port open (logging + sending commands)
 ```
 
 ### Hardware
+
+<p align="center">
+  <img src="docs/robot-front.jpeg" width="260" alt="Front">
+  <img src="docs/robot-side.jpeg" width="260" alt="Side">
+</p>
 
 | Part | Note |
 |---|---|
@@ -250,9 +259,9 @@ tools/serial_bridge.py  keeps the serial port open (logging + sending commands)
 | TP4056 (USB-C) | LiPo charger |
 | MT3608 | 3.7 V → 5 V boost converter (see the power note below) |
 | 1S LiPo | |
-| 330 µF capacitor | between 5 V and GND, close to the servos |
+| 330 µF + 470 µF capacitors | between 5 V and GND, close to the servos |
 
-Total mass with the battery: **110 g**.
+Total mass with the battery: **129.4 g**.
 
 #### Wiring
 
@@ -359,12 +368,12 @@ change, so they still hold. The simulation models:
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r sim/requirements.txt          # JAX CUDA 12, NVIDIA GPU
 cd sim
-../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000        # ~30 min on a GTX 1650
-../.venv/bin/python watch.py --run v4_simultaneous                              # http://localhost:8765
-../.venv/bin/python evaluate.py --run v4_simultaneous --video demo.mp4          # 100 runs on the CPU model
-../.venv/bin/python stress_test.py runs/v4_simultaneous/params.pkl --tau 0.08 0.12
+../.venv/bin/python train_mjx.py --name v5_closed --steps 25000000              # ~38 min on a GTX 1650
+../.venv/bin/python watch.py --run v5_closed                                    # http://localhost:8765
+../.venv/bin/python evaluate.py --run v5_closed --video demo.mp4                # 100 runs on the CPU model
+../.venv/bin/python stress_test.py runs/v5_closed/params.pkl --tau 0.08 0.12
 ../.venv/bin/python replay_side.py --up 0 0.98 -0.18 --slew 80                  # rise from a real lying pose
-../.venv/bin/python export_policy.py --run v4_simultaneous                      # -> firmware/src/policy_weights.h
+../.venv/bin/python export_policy.py --run v5_closed                            # -> firmware/src/policy_weights.h
 g++ -O2 -I../firmware/src -I../firmware/test_host ../firmware/test_host/test_policy.cpp -o /tmp/tp && /tmp/tp
 ```
 

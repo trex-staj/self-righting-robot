@@ -55,9 +55,14 @@ static const float FADE_HI     = 0.95f;   // 18 deg: neutral only above this
 //  * servo targets move at most SERVO_SLEW_DEG_S. Slower also makes a calmer, show-friendly
 //    rise: in sim the v3_mg90s policy still stands up from every side at 60 deg/s
 //    (1.2-1.5 s) and fails at 40; 80 leaves a margin. Tune live with '+' / '-' (saved),
+//  * servo speed changes at most SERVO_ACCEL_DEG_S2: moves ramp up instead of starting at
+//    full speed. In sim (v4_simultaneous, 129 g robot, 30 starts) this cuts the peak servo
+//    torque (~current) by ~27% (1.64 -> 1.19 of one stalled servo) and keeps 30/30 rises,
+//    median 1.02 -> 1.13 s (at 80 deg/s); below 400 deg/s^2 rises start to fail,
 //  * the CPU runs at 80 MHz instead of 160 (policy inference ~2 ms of the 20 ms step).
-static const int   SERVO_STAGGER_MS  = 25;     // neutral moves: second servo this much later
-static const float SERVO_SLEW_DEG_S  = 80.0f;    // default; '+'/'-' change it, kept in flash
+static const int   SERVO_STAGGER_MS   = 25;      // neutral moves: second servo this much later
+static const float SERVO_SLEW_DEG_S   = 80.0f;   // default; '+'/'-' change it, kept in flash
+static const float SERVO_ACCEL_DEG_S2 = 600.0f;
 #define CPU_MHZ 80
 
 #define GYRO_CAL_SAMPLES 500      // one 1 s calibration window at 500 Hz

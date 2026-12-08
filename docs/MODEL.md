@@ -15,8 +15,8 @@ ve kalibrasyon için [README](../README.md)'ye bakın.
 | Yöntem | PPO (Brax), MuJoCo MJX ile GPU'da 2048 paralel simülasyon |
 | Ağ | MLP 10 → 64 → 64 → 2, tanh |
 | Kontrol hızı | 50 Hz (fizik ve IMU 500 Hz) |
-| Kartta kullanılan model | `sim/runs/v4_simultaneous/params.pkl`, 26,5 milyon adım (~36 dk, GTX 1650) |
-| Simülasyonda başarı | 99 / 100 deneme, ortanca kalkış 1,30 s |
+| Kartta kullanılan model | `sim/runs/v5_closed/params.pkl`, 25,1 milyon adımdaki kayıt (eğitim ~38 dk, GTX 1650) |
+| Simülasyonda başarı | 100 / 100 deneme, ortanca kalkış 1,18 s |
 | Kartta hesap süresi | 1,1 ms (160 MHz'de ölçüldü; firmware 80 MHz'de çalışıyor, ~2 ms beklenir), sabit noktalı aritmetik |
 
 ### Gözlem (10 değer)
@@ -70,7 +70,7 @@ saniyede 25 kezlik titremeyi ortadan kaldırdı.
 ### Simülasyon modeli ve rastgeleleştirme
 
 Robot, `cad/selfstanding_v3` parçalarının meshlerinden kuruluyor (`sim/robot.xml`,
-toplam 110 g, MG90S servolar 13,4 g). Her bölümde şu değerler yeniden çekiliyor:
+toplam 129,4 g, MG90S servolar 13,4 g). Her bölümde şu değerler yeniden çekiliyor:
 
 | Ne | Aralık |
 |---|---|
@@ -97,7 +97,7 @@ temas zaman sabiti 0,01 s.
 
 ```bash
 cd sim
-../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000
+../.venv/bin/python train_mjx.py --name v5_closed --steps 25000000
 ```
 
 | PPO ayarı | Değer |
@@ -112,16 +112,20 @@ cd sim
 | Değer ağı | 128 → 128 |
 | Gözlem normalizasyonu | açık |
 
-Eğitim yaklaşık 8–13 milyon adımda doyuma ulaşıyor. Kartta kullanılan model eğitimin
-sonundaki kayıt, 26,5 milyon adım (başlangıçtaki derleme dahil 2169 s).
+Eğitim yaklaşık 8–13 milyon adımda doyuma ulaşıyor, sonrasında başarı kayıttan kayda
+birkaç puan oynuyor. Bu yüzden kartta eğitimin son kaydı değil, `stress_test.py`'de en iyi
+çıkan kayıt kullanılıyor: v5'te 25,1 milyon adımdaki (`ckpt/0025067520.pkl`, %98,8),
+son kayıt (28,0 M) %93,5'te kaldı ve `params_final_28M.pkl` olarak duruyor.
+Eğitim başlangıçtaki derleme dahil 2295 s sürdü.
 
 ### Sonuçlar (simülasyon)
 
 | Test | Sonuç |
 |---|---|
-| Eğitimdeki değerlendirme, 26,5 M adım (128 ortam) | ödül 738, dik + kol yukarı süre oranı 0,87 (bekleme ve itmeler dahil) |
-| `evaluate.py`, CPU modeli, 100 deneme | %99 başarı, ortanca kalkış 1,30 s (v3: %100, 1,13 s) |
-| `stress_test.py`, sabit tork 0,08 ve 0,12 N·m | %96,5–98,4 (v3: iki yandan da %100) |
+| Eğitimdeki değerlendirme, 25,1 M adım (128 ortam) | ödül 742, dik + kol yukarı süre oranı 0,87 (bekleme ve itmeler dahil) |
+| `evaluate.py`, CPU modeli, 100 deneme | %100 başarı, ortanca kalkış 1,18 s |
+| `stress_test.py`, sabit tork 0,08 ve 0,12 N·m | %98,7–98,8 |
+| Aynı 129 g'lık modelde v4 (110 g için eğitilmişti) | `evaluate.py` %98, 1,41 s; `stress_test.py` %96,7–96,8 |
 
 Aşağıdaki hız sınırı tablosu v3 modeliyle ölçüldü.
 
@@ -160,6 +164,13 @@ doğru kayıyor (`config.h`: `FADE_LO`, `FADE_HI`), kalkış tek hareketle dik b
 Robot geri eğilirse kontrol yine modele geçiyor. Simülasyonda altı farklı yatıştan
 hepsi 0,86–0,92 s'de tamamen dik, zayıf servoyla da.
 
+Servo hedefinin hızı da ani değişmiyor: en fazla 600°/s² ile hızlanıp hedefe yaklaşırken
+yavaşlıyor (`config.h`: `SERVO_ACCEL_DEG_S2`). Hareket tam hızla başlamadığı için
+servoların kalkıştaki ani akımı azalıyor. Simülasyonda (129 g, 30 farklı yatış) tepe servo
+torku ~%27 düştü (bir servonun takılı kalma torkunun 1,64 katından 1,19 katına), robot yine
+30'da 30 kalktı, ortanca kalkış 1,02 s'den 1,13 s'ye çıktı. 400°/s²'nin altında kalkışlar
+bozulmaya başlıyor.
+
 ### Gerçek robotta öğrendiklerimiz
 
 - **Modelin hafızası yok.** Gözlem yalnızca anlık duruş ve son iki eylem. Bir hareket
@@ -171,7 +182,8 @@ hepsi 0,86–0,92 s'de tamamen dik, zayıf servoyla da.
   testi yakaladı.
 - **Ağırlık:** İlk tahmin 98 g'dı, gerçek robot 110 g çıktı ve servolar MG90S'ydi
   (SG90'dan ağır). Model gerçek değerlerle yeniden eğitildi; servo torku aralığı da
-  aşağı genişletildi.
+  aşağı genişletildi. Kapalı üst parça, yeni alt kasa ve kondansatörlerle robot 129,4 g
+  oldu; v5 bu ağırlıkla eğitildi.
 - **Güç:** MT3608 kalkış akımını karşılayamıyor. Simülasyonda bu yok, servo torku
   aralığının alt ucu bunu kısmen temsil ediyor.
 
@@ -198,8 +210,8 @@ building and calibrating the robot, see the [README](../README.md).
 | Method | PPO (Brax), 2048 parallel simulations on the GPU with MuJoCo MJX |
 | Network | MLP 10 → 64 → 64 → 2, tanh |
 | Control rate | 50 Hz (physics and IMU at 500 Hz) |
-| Policy on the board | `sim/runs/v4_simultaneous/params.pkl`, 26.5 M steps (~36 min, GTX 1650) |
-| Success in simulation | 99 / 100 runs, median rise 1.30 s |
+| Policy on the board | `sim/runs/v5_closed/params.pkl`, the 25.1 M-step checkpoint (training ~38 min, GTX 1650) |
+| Success in simulation | 100 / 100 runs, median rise 1.18 s |
 | Inference on the board | 1.1 ms (measured at 160 MHz; the firmware runs at 80 MHz, ~2 ms expected), fixed-point arithmetic |
 
 ### Observation (10 values)
@@ -252,7 +264,7 @@ changes removed the 25 Hz dither of the first policy.
 ### Simulation model and randomisation
 
 The robot is built from the meshes of the `cad/selfstanding_v3` parts (`sim/robot.xml`,
-110 g in total, MG90S servos at 13.4 g). Every episode draws new values for:
+129.4 g in total, MG90S servos at 13.4 g). Every episode draws new values for:
 
 | What | Range |
 |---|---|
@@ -279,7 +291,7 @@ constant.
 
 ```bash
 cd sim
-../.venv/bin/python train_mjx.py --name v4_simultaneous --steps 25000000
+../.venv/bin/python train_mjx.py --name v5_closed --steps 25000000
 ```
 
 | PPO setting | Value |
@@ -294,16 +306,20 @@ cd sim
 | Value network | 128 → 128 |
 | Observation normalisation | on |
 
-Training saturates at about 8–13 M steps. The policy on the board is the final
-checkpoint, 26.5 M steps (2169 s including the initial compile).
+Training saturates at about 8–13 M steps; after that success moves a few points from one
+checkpoint to the next. So the board does not run the last checkpoint but the one that
+scored best in `stress_test.py`: for v5 the 25.1 M-step one (`ckpt/0025067520.pkl`,
+98.8 %); the last one (28.0 M) reached 93.5 % and is kept as `params_final_28M.pkl`.
+Training took 2295 s including the initial compile.
 
 ### Results (simulation)
 
 | Test | Result |
 |---|---|
-| Training evaluation at 26.5 M steps (128 envs) | reward 738, fraction of time upright with arm up 0.87 (including the settle phase and pushes) |
-| `evaluate.py`, CPU model, 100 runs | 99 % success, median rise 1.30 s (v3: 100 %, 1.13 s) |
-| `stress_test.py`, fixed torque 0.08 and 0.12 N·m | 96.5–98.4 % (v3: 100 % from both sides) |
+| Training evaluation at 25.1 M steps (128 envs) | reward 742, fraction of time upright with arm up 0.87 (including the settle phase and pushes) |
+| `evaluate.py`, CPU model, 100 runs | 100 % success, median rise 1.18 s |
+| `stress_test.py`, fixed torque 0.08 and 0.12 N·m | 98.7–98.8 % |
+| v4 (trained for 110 g) on the same 129 g model | `evaluate.py` 98 %, 1.41 s; `stress_test.py` 96.7–96.8 % |
 
 The speed-limit table below was measured with the v3 policy.
 
@@ -342,6 +358,13 @@ neutral (`config.h`: `FADE_LO`, `FADE_HI`), so the rise ends straight in one mot
 the robot tips back, the policy gets control back. In simulation all six lying poses end
 fully straight in 0.86–0.92 s, also with weak servos.
 
+The servo target's speed does not jump either: it speeds up at most 600°/s² and slows
+down before the target (`config.h`: `SERVO_ACCEL_DEG_S2`). Moves no longer start at full
+speed, which cuts the servos' current peak when rising. In simulation (129 g, 30 lying
+poses) the peak servo torque fell by ~27 % (from 1.64 to 1.19 times one stalled servo),
+all 30 still rose, and the median rise went from 1.02 s to 1.13 s. Below 400°/s² rises
+start to fail.
+
 ### What the real robot taught us
 
 - **The policy has no memory.** It sees only the current pose and its last two actions.
@@ -352,7 +375,8 @@ fully straight in 0.86–0.92 s, also with weak servos.
   reproduce it; the tilt test in the README found it.
 - **Mass:** the first estimate was 98 g; the real robot weighs 110 g with MG90S servos
   (heavier than SG90). The policy was retrained with the real values and a lower servo
-  torque range.
+  torque range. With the closed upper link, the new cover and the capacitors the robot
+  weighs 129.4 g; v5 was trained for that.
 - **Power:** the MT3608 cannot supply the rising current. The simulation has no supply
   model; the low end of the servo torque range stands in for it in part.
 
